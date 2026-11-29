@@ -6,7 +6,6 @@
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-38b2ac.svg?style=flat&logo=tailwind-css)](https://tailwindcss.com)
 [![Socket.IO](https://img.shields.io/badge/Socket.IO-4.8-010101.svg?style=flat&logo=socket.io)](https://socket.io)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47a248.svg?style=flat&logo=mongodb)](https://mongodb.com)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 SyncBoard is a full-stack, real-time project management application inspired by modern Kanban-based productivity tools. It enables teams to organize projects, manage tasks, collaborate with workspace members, and track progress through an interactive dashboard.
 
@@ -328,10 +327,6 @@ Explore the following sections after launching the application:
 - Enhanced analytics and productivity velocity reports.
 
 ---
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
 
 ⭐ If you find this project interesting, consider giving the repository a star!
 
