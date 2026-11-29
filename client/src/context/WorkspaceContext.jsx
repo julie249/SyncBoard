@@ -170,6 +170,7 @@ export const WorkspaceProvider = ({ children }) => {
 
   const isWorkspaceAdmin = () => {
     if (!currentWorkspace || !user) return false;
+    if (user.systemRole === 'SUPER_ADMIN') return true;
     if (
       currentWorkspace.owner?._id === user._id ||
       currentWorkspace.owner === user._id ||

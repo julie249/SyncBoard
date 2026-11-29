@@ -13,9 +13,14 @@ import { getIO } from '../sockets/socketHandler.js';
 
 export const getUserWorkspaces = async (req, res, next) => {
   try {
-    const workspaces = await Workspace.find({
-      $or: [{ owner: req.user._id }, { 'members.user': req.user._id }]
-    })
+    const query =
+      req.user.systemRole === 'SUPER_ADMIN'
+        ? {}
+        : {
+            $or: [{ owner: req.user._id }, { 'members.user': req.user._id }]
+          };
+
+    const workspaces = await Workspace.find(query)
       .populate('owner', 'name email avatar')
       .populate('members.user', 'name email avatar')
       .sort({ updatedAt: -1 });

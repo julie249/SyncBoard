@@ -63,20 +63,30 @@ export const LoginPage = () => {
               <UserCheck className="w-3.5 h-3.5 text-indigo-500" />
               Quick Fill Demo Accounts:
             </p>
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleQuickFill('superadmin@syncboard.dev', 'Password123!')}
+                className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-amber-500 text-[11px] font-medium text-left transition-colors truncate"
+                title="Platform Super Admin"
+              >
+                🛡️ Super Admin
+              </button>
               <button
                 type="button"
                 onClick={() => handleQuickFill('admin@syncboard.dev', 'Password123!')}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-xs font-medium text-left transition-colors truncate"
+                className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-[11px] font-medium text-left transition-colors truncate"
+                title="Workspace Admin (TechNova)"
               >
-                👑 Sarah (Admin)
+                👑 WS Admin
               </button>
               <button
                 type="button"
                 onClick={() => handleQuickFill('alex@syncboard.dev', 'Password123!')}
-                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-xs font-medium text-left transition-colors truncate"
+                className="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-[11px] font-medium text-left transition-colors truncate"
+                title="Team Member"
               >
-                👨‍💻 Alex (Member)
+                👨‍💻 Member
               </button>
             </div>
           </div>

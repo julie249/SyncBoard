@@ -210,13 +210,15 @@ Populate the database with demo users, workspaces, boards, task cards, checklist
 npm run seed
 ```
 
-#### Demo Accounts:
-| Role | Email | Password |
-|---|---|---|
-| **Super Admin (Platform)** | `superadmin@syncboard.dev` | `Password123!` |
-| **Workspace Admin** | `admin@syncboard.dev` | `Password123!` |
-| **Team Member** | `alex@syncboard.dev` | `Password123!` |
-| **Team Member** | `sara@syncboard.dev` | `Password123!` |
+#### Demo Accounts (18 Active Users + 4 Workspaces):
+| Role | Email | Password | Workspace |
+|---|---|---|---|
+| **Super Admin (Platform)** | `superadmin@syncboard.dev` | `Password123!` | All Workspaces (Platform-wide) |
+| **Workspace Admin** | `admin@syncboard.dev` | `Password123!` | TechNova – Product Development |
+| **Workspace Admin** | `chloe@syncboard.dev` | `Password123!` | Marketing & Growth |
+| **Workspace Admin** | `sara@syncboard.dev` | `Password123!` | Design Studio |
+| **Workspace Admin** | `omar@syncboard.dev` | `Password123!` | Operations & HR |
+| **Team Members** | `alex@syncboard.dev`, `marcus@syncboard.dev`, `elena@syncboard.dev`, `david@syncboard.dev`, `priya@syncboard.dev`, `liam@syncboard.dev`, `noah@syncboard.dev`, `maya@syncboard.dev`, `ethan@syncboard.dev`, `sophia@syncboard.dev`, `hannah@syncboard.dev`, `lucas@syncboard.dev`, `zoe@syncboard.dev` | `Password123!` | Assigned Workspaces |
 
 *(Note: The login page includes 1-click "Quick Fill" demo buttons for instant access.)*
 

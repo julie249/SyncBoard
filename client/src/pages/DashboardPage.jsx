@@ -11,7 +11,10 @@ import {
   Activity as ActivityIcon,
   Calendar,
   Layers,
-  Plus
+  Plus,
+  Megaphone,
+  X,
+  Shield
 } from 'lucide-react';
 import {
   BarChart,
@@ -31,11 +34,12 @@ import { Avatar } from '../components/common/Avatar';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
+import { Modal } from '../components/common/Modal';
 import { CreateBoardModal } from '../components/boards/CreateBoardModal';
 
 export const DashboardPage = () => {
   const { user } = useAuth();
-  const { currentWorkspace, loading: wsLoading } = useWorkspace();
+  const { currentWorkspace, loading: wsLoading, createWorkspace, isWorkspaceAdmin } = useWorkspace();
   const navigate = useNavigate();
 
   const [metrics, setMetrics] = useState(null);
@@ -43,20 +47,35 @@ export const DashboardPage = () => {
   const [upcomingDeadlines, setUpcomingDeadlines] = useState([]);
   const [recentBoards, setRecentBoards] = useState([]);
   const [recentActivity, setRecentActivity] = useState([]);
+  const [announcements, setAnnouncements] = useState([]);
+  const [dismissedAnnouncementIds, setDismissedAnnouncementIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isCreateBoardOpen, setIsCreateBoardOpen] = useState(false);
+  const [isCreateWsOpen, setIsCreateWsOpen] = useState(false);
+  const [newWsName, setNewWsName] = useState('');
+  const [newWsDesc, setNewWsDesc] = useState('');
+  const [isCreatingWs, setIsCreatingWs] = useState(false);
 
   const fetchDashboardData = async () => {
-    if (!currentWorkspace) return;
+    if (!currentWorkspace) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
-      const res = await api.get(`/dashboard/metrics/${currentWorkspace._id}`);
-      if (res.data.success) {
-        setMetrics(res.data.metrics);
-        setCharts(res.data.charts);
-        setUpcomingDeadlines(res.data.upcomingDeadlines || []);
-        setRecentBoards(res.data.recentBoards || []);
-        setRecentActivity(res.data.recentActivity || []);
+      const [metricsRes, annRes] = await Promise.all([
+        api.get(`/dashboard/metrics/${currentWorkspace._id}`),
+        api.get('/dashboard/announcements').catch(() => ({ data: { success: false } }))
+      ]);
+      if (metricsRes.data.success) {
+        setMetrics(metricsRes.data.metrics);
+        setCharts(metricsRes.data.charts);
+        setUpcomingDeadlines(metricsRes.data.upcomingDeadlines || []);
+        setRecentBoards(metricsRes.data.recentBoards || []);
+        setRecentActivity(metricsRes.data.recentActivity || []);
+      }
+      if (annRes.data?.success) {
+        setAnnouncements(annRes.data.announcements || []);
       }
     } catch (err) {
       console.error('Failed to load dashboard metrics:', err);
@@ -69,6 +88,19 @@ export const DashboardPage = () => {
     fetchDashboardData();
   }, [currentWorkspace?._id]);
 
+  const handleCreateWorkspace = async (e) => {
+    e.preventDefault();
+    if (!newWsName.trim()) return;
+    setIsCreatingWs(true);
+    const res = await createWorkspace(newWsName.trim(), newWsDesc.trim());
+    setIsCreatingWs(false);
+    if (res?.success) {
+      setNewWsName('');
+      setNewWsDesc('');
+      setIsCreateWsOpen(false);
+    }
+  };
+
   if (wsLoading || loading) {
     return (
       <div className="py-20 flex flex-col items-center justify-center gap-3">
@@ -80,11 +112,57 @@ export const DashboardPage = () => {
 
   if (!currentWorkspace) {
     return (
-      <EmptyState
-        icon={Layers}
-        title="No Workspace Selected"
-        description="Select or create a workspace to view your project dashboard."
-      />
+      <>
+        <EmptyState
+          icon={Layers}
+          title="Welcome to SyncBoard!"
+          description="You don't have a workspace yet. Create your first workspace to start organizing boards, sprints, and team tasks."
+          actionText="Create Workspace"
+          onAction={() => setIsCreateWsOpen(true)}
+        />
+        <Modal
+          isOpen={isCreateWsOpen}
+          onClose={() => setIsCreateWsOpen(false)}
+          title="Create New Workspace"
+          maxWidth="max-w-md"
+        >
+          <form onSubmit={handleCreateWorkspace} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Workspace Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={newWsName}
+                onChange={(e) => setNewWsName(e.target.value)}
+                placeholder="e.g. Engineering Team"
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Description (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={newWsDesc}
+                onChange={(e) => setNewWsDesc(e.target.value)}
+                placeholder="What is this workspace for?"
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsCreateWsOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" isLoading={isCreatingWs}>
+                Create Workspace
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      </>
     );
   }
 
@@ -132,22 +210,63 @@ export const DashboardPage = () => {
 
   const PIE_COLORS = ['#10B981', '#6366F1'];
 
+  const visibleAnnouncements = announcements.filter(
+    (a) => !dismissedAnnouncementIds.includes(a._id)
+  );
+
   return (
-    <div className="space-y-8 pb-10">
+    <div className="space-y-6 pb-10">
+      {/* Platform Announcements Banner */}
+      {visibleAnnouncements.length > 0 && (
+        <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl px-4 py-3 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Megaphone className="w-4 h-4 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
+            <div className="text-xs">
+              <span className="font-bold text-indigo-950 dark:text-indigo-200">
+                {visibleAnnouncements[0].title}
+              </span>{' '}
+              <span className="text-indigo-800 dark:text-indigo-300">
+                {visibleAnnouncements[0].message}
+              </span>
+            </div>
+          </div>
+          <button
+            onClick={() =>
+              setDismissedAnnouncementIds((prev) => [...prev, visibleAnnouncements[0]._id])
+            }
+            className="text-indigo-500 hover:text-indigo-700 p-0.5 shrink-0"
+            title="Dismiss announcement"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Welcome Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-gradient-to-r from-indigo-900 via-indigo-800 to-violet-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl shadow-indigo-950/10">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
-            {currentWorkspace.name}
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-300">
+              {currentWorkspace.name}
+            </span>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/20">
+              <Shield className="w-2.5 h-2.5" />
+              {isWorkspaceAdmin ? 'WORKSPACE_ADMIN' : 'WORKSPACE_MEMBER'}
+            </span>
+            {user?.systemRole === 'SUPER_ADMIN' && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                SUPER_ADMIN
+              </span>
+            )}
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mt-1.5">
             Welcome back, {user?.name?.split(' ')[0]}! 👋
           </h2>
           <p className="mt-1 text-sm text-indigo-200 max-w-xl">
             Here is what’s happening with your team and active deliverables today.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <Button
             onClick={() => setIsCreateBoardOpen(true)}
             className="bg-white hover:bg-slate-100 text-indigo-900 font-semibold shadow-md"

@@ -221,4 +221,67 @@ describe('SyncBoard Backend API Tests', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
   });
+
+  it('GET /api/dashboard/announcements should return active announcements', async () => {
+    const res = await request(app)
+      .get('/api/dashboard/announcements')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.announcements)).toBe(true);
+  });
+
+  it('SUPER_ADMIN should see all workspaces and be able to create boards across workspaces', async () => {
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'superadmin@syncboard.dev',
+      password: 'Password123!'
+    });
+    const superToken = loginRes.body.token;
+
+    const wsRes = await request(app)
+      .get('/api/workspaces')
+      .set('Authorization', `Bearer ${superToken}`);
+
+    expect(wsRes.status).toBe(200);
+    expect(wsRes.body.workspaces.length).toBeGreaterThanOrEqual(4);
+
+    const targetWs = wsRes.body.workspaces.find((w) => w.name.includes('Marketing')) || wsRes.body.workspaces[0];
+    const boardRes = await request(app)
+      .post(`/api/boards/workspace/${targetWs._id}`)
+      .set('Authorization', `Bearer ${superToken}`)
+      .send({ name: 'Super Admin Audit Board', description: 'Created by Super Admin' });
+
+    expect(boardRes.status).toBe(201);
+    expect(boardRes.body.success).toBe(true);
+
+    // Cleanup test board
+    await request(app)
+      .delete(`/api/boards/${boardRes.body.board._id}`)
+      .set('Authorization', `Bearer ${superToken}`);
+  });
+
+  it('Regular member should be denied access (403) to workspaces they do not belong to', async () => {
+    const superLogin = await request(app).post('/api/auth/login').send({
+      email: 'superadmin@syncboard.dev',
+      password: 'Password123!'
+    });
+    const wsRes = await request(app)
+      .get('/api/workspaces')
+      .set('Authorization', `Bearer ${superLogin.body.token}`);
+    const hrWs = wsRes.body.workspaces.find((w) => w.name.includes('Operations & HR'));
+
+    if (hrWs) {
+      const alexLogin = await request(app).post('/api/auth/login').send({
+        email: 'alex@syncboard.dev',
+        password: 'Password123!'
+      });
+      const deniedRes = await request(app)
+        .get(`/api/boards/workspace/${hrWs._id}`)
+        .set('Authorization', `Bearer ${alexLogin.body.token}`);
+
+      expect(deniedRes.status).toBe(403);
+      expect(deniedRes.body.success).toBe(false);
+    }
+  });
 });

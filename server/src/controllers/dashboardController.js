@@ -2,6 +2,7 @@ import { Board } from '../models/Board.js';
 import { List } from '../models/List.js';
 import { Card } from '../models/Card.js';
 import { Activity } from '../models/Activity.js';
+import { Announcement } from '../models/Announcement.js';
 
 export const getDashboardMetrics = async (req, res, next) => {
   try {
@@ -199,6 +200,33 @@ export const getMyTasks = async (req, res, next) => {
       success: true,
       count: cards.length,
       tasks: cards
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getActiveAnnouncements = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const audiences = ['ALL'];
+    if (req.user.systemRole === 'SUPER_ADMIN') {
+      audiences.push('SUPER_ADMINS', 'WORKSPACE_ADMINS');
+    } else {
+      audiences.push('WORKSPACE_ADMINS');
+    }
+
+    const announcements = await Announcement.find({
+      active: true,
+      targetAudience: { $in: audiences },
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }]
+    })
+      .sort({ createdAt: -1 })
+      .limit(5);
+
+    return res.status(200).json({
+      success: true,
+      announcements
     });
   } catch (error) {
     next(error);

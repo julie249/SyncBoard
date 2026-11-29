@@ -51,6 +51,15 @@ export const requireWorkspaceMember = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Workspace not found' });
     }
 
+    const isSuperAdmin = req.user.systemRole === 'SUPER_ADMIN';
+
+    if (workspace.status === 'suspended' && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'This workspace is currently suspended'
+      });
+    }
+
     const userIdStr = req.user._id.toString();
     const isOwner = workspace.owner.toString() === userIdStr;
 
@@ -58,7 +67,7 @@ export const requireWorkspaceMember = async (req, res, next) => {
       (m) => m.user && (m.user._id ? m.user._id.toString() : m.user.toString()) === userIdStr
     );
 
-    if (!isOwner && !memberEntry) {
+    if (!isSuperAdmin && !isOwner && !memberEntry) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You are not a member of this workspace'
@@ -66,7 +75,7 @@ export const requireWorkspaceMember = async (req, res, next) => {
     }
 
     req.workspace = workspace;
-    req.workspaceRole = isOwner ? 'admin' : memberEntry.role;
+    req.workspaceRole = isSuperAdmin || isOwner ? 'admin' : memberEntry.role;
     next();
   } catch (error) {
     console.error('Workspace membership check error:', error);

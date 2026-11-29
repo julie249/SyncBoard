@@ -20,7 +20,11 @@ export const BoardsPage = () => {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const fetchBoards = async () => {
-    if (!currentWorkspace) return;
+    if (!currentWorkspace) {
+      setBoards([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -48,7 +52,7 @@ export const BoardsPage = () => {
     if (!socket || !currentWorkspace) return;
 
     const handleBoardCreated = (newBoard) => {
-      setBoards((prev) => [newBoard, ...prev]);
+      setBoards((prev) => (prev.some((b) => b._id === newBoard._id) ? prev : [newBoard, ...prev]));
     };
 
     const handleBoardUpdated = (updatedBoard) => {
@@ -190,7 +194,11 @@ export const BoardsPage = () => {
           isOpen={isCreateOpen}
           onClose={() => setIsCreateOpen(false)}
           workspaceId={currentWorkspace._id}
-          onBoardCreated={(newBoard) => setBoards((prev) => [newBoard, ...prev])}
+          onBoardCreated={(newBoard) =>
+            setBoards((prev) =>
+              prev.some((b) => b._id === newBoard._id) ? prev : [newBoard, ...prev]
+            )
+          }
         />
       )}
     </div>
