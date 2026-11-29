@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Menu, Search } from 'lucide-react';
 import { NotificationBell } from '../notifications/NotificationBell';
 import { useWorkspace } from '../../context/WorkspaceContext';
@@ -8,6 +9,7 @@ import { Avatar } from '../common/Avatar';
 export const TopNav = ({ onToggleMobile }) => {
   const { currentWorkspace } = useWorkspace();
   const { user } = useAuth();
+  const navigate = useNavigate();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md px-4 sm:px-6">
@@ -33,16 +35,33 @@ export const TopNav = ({ onToggleMobile }) => {
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Global Search Trigger */}
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
+          className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 transition-colors"
+          title="Global Search (Ctrl+K / Cmd+K)"
+        >
+          <Search className="w-3.5 h-3.5 text-slate-400" />
+          <span>Search...</span>
+          <kbd className="ml-2 px-1.5 py-0.5 text-[10px] font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded">
+            ⌘K
+          </kbd>
+        </button>
+
         {/* Notification Bell */}
         <NotificationBell />
 
         {/* User Mini Avatar */}
-        <div className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800">
+        <button
+          onClick={() => navigate('/profile')}
+          className="flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-800 hover:opacity-80 transition-opacity"
+          title="My Profile"
+        >
           <Avatar user={user} size="sm" />
           <span className="hidden md:inline-block text-xs font-medium text-slate-700 dark:text-slate-300">
             {user?.name?.split(' ')[0]}
           </span>
-        </div>
+        </button>
       </div>
     </header>
   );

@@ -6,6 +6,7 @@ import { Comment } from '../models/Comment.js';
 import { Activity } from '../models/Activity.js';
 import { recordActivity } from '../services/activityService.js';
 import { createNotification } from '../services/notificationService.js';
+import { executeAutomations } from '../services/automationService.js';
 import { getIO } from '../sockets/socketHandler.js';
 
 export const createCard = async (req, res, next) => {
@@ -72,6 +73,11 @@ export const createCard = async (req, res, next) => {
       io.to(`board:${boardId}`).emit('card:created', populatedCard);
     }
 
+    await executeAutomations('TASK_CREATED', populatedCard, {
+      workspaceId: req.workspace._id,
+      actorId: req.user._id
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Card created successfully',
@@ -88,7 +94,10 @@ export const getCardById = async (req, res, next) => {
       .populate('assignedTo', 'name email avatar')
       .populate('createdBy', 'name email avatar')
       .populate('board', 'name workspace')
-      .populate('list', 'name');
+      .populate('list', 'name')
+      .populate('dependencies', 'title priority dueDate list')
+      .populate('timeTracking.logs.user', 'name email avatar')
+      .populate('attachments.uploadedBy', 'name email');
 
     if (!card) {
       return res.status(404).json({ success: false, message: 'Card not found' });
@@ -116,7 +125,19 @@ export const getCardById = async (req, res, next) => {
 
 export const updateCard = async (req, res, next) => {
   try {
-    const { title, description, priority, dueDate, startDate, labels, assignedTo, archived } = req.body;
+    const {
+      title,
+      description,
+      priority,
+      dueDate,
+      startDate,
+      labels,
+      assignedTo,
+      archived,
+      dependencies,
+      recurrence,
+      estimatedHours
+    } = req.body;
     const cardId = req.params.cardId;
 
     const existingCard = await Card.findById(cardId);
@@ -133,6 +154,11 @@ export const updateCard = async (req, res, next) => {
     if (labels !== undefined) updates.labels = labels;
     if (assignedTo !== undefined) updates.assignedTo = assignedTo;
     if (archived !== undefined) updates.archived = archived;
+    if (dependencies !== undefined) updates.dependencies = dependencies;
+    if (recurrence !== undefined) updates.recurrence = recurrence;
+    if (estimatedHours !== undefined) {
+      updates['timeTracking.estimatedHours'] = Math.max(0, Number(estimatedHours) || 0);
+    }
 
     const updatedCard = await Card.findByIdAndUpdate(cardId, updates, {
       new: true,
@@ -140,7 +166,10 @@ export const updateCard = async (req, res, next) => {
     })
       .populate('assignedTo', 'name email avatar')
       .populate('createdBy', 'name email avatar')
-      .populate('list', 'name');
+      .populate('list', 'name')
+      .populate('dependencies', 'title priority dueDate list')
+      .populate('timeTracking.logs.user', 'name email avatar')
+      .populate('attachments.uploadedBy', 'name email');
 
     // Notify newly assigned members
     if (assignedTo && Array.isArray(assignedTo)) {
@@ -174,6 +203,19 @@ export const updateCard = async (req, res, next) => {
     const io = getIO();
     if (io) {
       io.to(`board:${updatedCard.board}`).emit('card:updated', updatedCard);
+    }
+
+    if (priority && priority !== existingCard.priority) {
+      await executeAutomations('PRIORITY_CHANGED', updatedCard, {
+        workspaceId: req.workspace._id,
+        actorId: req.user._id
+      });
+    }
+    if (assignedTo && Array.isArray(assignedTo) && assignedTo.length > 0) {
+      await executeAutomations('TASK_ASSIGNED', updatedCard, {
+        workspaceId: req.workspace._id,
+        actorId: req.user._id
+      });
     }
 
     return res.status(200).json({
@@ -254,6 +296,13 @@ export const moveCard = async (req, res, next) => {
         sourceListId,
         destinationListId,
         newPosition: card.position
+      });
+    }
+
+    if (isDifferentList) {
+      await executeAutomations('CARD_MOVED', populatedCard, {
+        workspaceId: req.workspace._id,
+        actorId: req.user._id
       });
     }
 
@@ -395,6 +444,145 @@ export const deleteCard = async (req, res, next) => {
     return res.status(200).json({
       success: true,
       message: 'Card deleted successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const logTime = async (req, res, next) => {
+  try {
+    const { hours, note = '' } = req.body;
+    const parsedHours = Number(hours);
+
+    if (!parsedHours || parsedHours < 0.1) {
+      return res.status(400).json({ success: false, message: 'Hours must be at least 0.1' });
+    }
+
+    const card = await Card.findById(req.params.cardId);
+    if (!card) {
+      return res.status(404).json({ success: false, message: 'Card not found' });
+    }
+
+    if (!card.timeTracking) {
+      card.timeTracking = { estimatedHours: 0, loggedHours: 0, logs: [] };
+    }
+
+    card.timeTracking.logs.push({
+      user: req.user._id,
+      hours: parsedHours,
+      note: note.trim(),
+      date: new Date()
+    });
+    card.timeTracking.loggedHours = Number(
+      (card.timeTracking.logs.reduce((acc, l) => acc + l.hours, 0)).toFixed(2)
+    );
+
+    await card.save();
+
+    const populatedCard = await Card.findById(card._id)
+      .populate('assignedTo', 'name email avatar')
+      .populate('createdBy', 'name email avatar')
+      .populate('list', 'name')
+      .populate('dependencies', 'title priority dueDate list')
+      .populate('timeTracking.logs.user', 'name email avatar')
+      .populate('attachments.uploadedBy', 'name email');
+
+    const io = getIO();
+    if (io) {
+      io.to(`board:${card.board}`).emit('card:updated', populatedCard);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Logged ${parsedHours}h`,
+      card: populatedCard
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const addAttachment = async (req, res, next) => {
+  try {
+    const { name, url, size = 0, mimeType = 'text/url' } = req.body;
+    if (!name || !name.trim() || !url || !url.trim()) {
+      return res.status(400).json({ success: false, message: 'Attachment name and URL are required' });
+    }
+
+    const trimmedUrl = url.trim();
+    if (!/^https?:\/\//i.test(trimmedUrl)) {
+      return res.status(400).json({ success: false, message: 'Attachment URL must start with http:// or https://' });
+    }
+
+    const card = await Card.findById(req.params.cardId);
+    if (!card) {
+      return res.status(404).json({ success: false, message: 'Card not found' });
+    }
+
+    card.attachments.push({
+      name: name.trim(),
+      url: trimmedUrl,
+      size: Number(size) || 0,
+      mimeType,
+      uploadedBy: req.user._id
+    });
+
+    await card.save();
+
+    const populatedCard = await Card.findById(card._id)
+      .populate('assignedTo', 'name email avatar')
+      .populate('createdBy', 'name email avatar')
+      .populate('list', 'name')
+      .populate('dependencies', 'title priority dueDate list')
+      .populate('timeTracking.logs.user', 'name email avatar')
+      .populate('attachments.uploadedBy', 'name email');
+
+    const io = getIO();
+    if (io) {
+      io.to(`board:${card.board}`).emit('card:updated', populatedCard);
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'Attachment added',
+      card: populatedCard
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAttachment = async (req, res, next) => {
+  try {
+    const { cardId, attachmentId } = req.params;
+    const card = await Card.findById(cardId);
+    if (!card) {
+      return res.status(404).json({ success: false, message: 'Card not found' });
+    }
+
+    card.attachments = card.attachments.filter(
+      (att) => att._id.toString() !== attachmentId
+    );
+    await card.save();
+
+    const populatedCard = await Card.findById(card._id)
+      .populate('assignedTo', 'name email avatar')
+      .populate('createdBy', 'name email avatar')
+      .populate('list', 'name')
+      .populate('dependencies', 'title priority dueDate list')
+      .populate('timeTracking.logs.user', 'name email avatar')
+      .populate('attachments.uploadedBy', 'name email');
+
+    const io = getIO();
+    if (io) {
+      io.to(`board:${card.board}`).emit('card:updated', populatedCard);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Attachment removed',
+      card: populatedCard
     });
   } catch (error) {
     next(error);

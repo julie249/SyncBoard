@@ -22,10 +22,14 @@ import {
   Clock,
   Send,
   CheckCircle2,
-  Circle
+  Circle,
+  Paperclip,
+  Link2,
+  ExternalLink,
+  Sparkles
 } from 'lucide-react';
 
-export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCardDeleted }) => {
+export const TaskDetailModal = ({ isOpen, onClose, cardId, boardCards = [], onCardUpdated, onCardDeleted }) => {
   const { user } = useAuth();
   const { currentWorkspace } = useWorkspace();
   const { socket } = useSocket();
@@ -39,8 +43,17 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('Medium');
+  const [startDate, setStartDate] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [assignedTo, setAssignedTo] = useState([]);
+  const [dependencies, setDependencies] = useState([]);
+  const [estimatedHours, setEstimatedHours] = useState(0);
+  const [logHours, setLogHours] = useState('');
+  const [logNote, setLogNote] = useState('');
+  const [attName, setAttName] = useState('');
+  const [attUrl, setAttUrl] = useState('');
+  const [showAttForm, setShowAttForm] = useState(false);
+  const [aiLoading, setAiLoading] = useState(false);
   const [newChecklistTitle, setNewChecklistTitle] = useState('');
   const [newComment, setNewComment] = useState('');
   const [activeTab, setActiveTab] = useState('comments'); // 'comments' | 'activity'
@@ -65,8 +78,11 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
         setTitle(c.title || '');
         setDescription(c.description || '');
         setPriority(c.priority || 'Medium');
+        setStartDate(c.startDate ? new Date(c.startDate).toISOString().split('T')[0] : '');
         setDueDate(c.dueDate ? new Date(c.dueDate).toISOString().split('T')[0] : '');
         setAssignedTo(c.assignedTo?.map((u) => u._id || u) || []);
+        setDependencies(c.dependencies?.map((d) => d._id || d) || []);
+        setEstimatedHours(c.timeTracking?.estimatedHours || 0);
         setComments(res.data.comments || []);
         setActivities(res.data.activities || []);
       }
@@ -109,8 +125,11 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
         setTitle(updatedCard.title || '');
         setDescription(updatedCard.description || '');
         setPriority(updatedCard.priority || 'Medium');
+        setStartDate(updatedCard.startDate ? new Date(updatedCard.startDate).toISOString().split('T')[0] : '');
         setDueDate(updatedCard.dueDate ? new Date(updatedCard.dueDate).toISOString().split('T')[0] : '');
         setAssignedTo(updatedCard.assignedTo?.map((u) => u._id || u) || []);
+        setDependencies(updatedCard.dependencies?.map((d) => d._id || d) || []);
+        setEstimatedHours(updatedCard.timeTracking?.estimatedHours || 0);
       }
     };
 
@@ -134,6 +153,95 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
       }
     } catch (err) {
       toast.error('Failed to update task');
+    }
+  };
+
+  const handleLogTime = async (e) => {
+    e.preventDefault();
+    const hoursNum = Number(logHours);
+    if (!hoursNum || hoursNum < 0.1) {
+      return toast.error('Enter at least 0.1 hours');
+    }
+    try {
+      const res = await api.post(`/cards/${cardId}/time-log`, {
+        hours: hoursNum,
+        note: logNote
+      });
+      if (res.data.success) {
+        setCard(res.data.card);
+        setLogHours('');
+        setLogNote('');
+        toast.success(`Logged ${hoursNum}h`);
+        if (onCardUpdated) onCardUpdated(res.data.card);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to log time');
+    }
+  };
+
+  const handleAddAttachment = async (e) => {
+    e.preventDefault();
+    if (!attName.trim() || !attUrl.trim()) {
+      return toast.error('Name and URL are required');
+    }
+    try {
+      const res = await api.post(`/cards/${cardId}/attachments`, {
+        name: attName.trim(),
+        url: attUrl.trim()
+      });
+      if (res.data.success) {
+        setCard(res.data.card);
+        setAttName('');
+        setAttUrl('');
+        setShowAttForm(false);
+        toast.success('Attachment added');
+        if (onCardUpdated) onCardUpdated(res.data.card);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to add attachment');
+    }
+  };
+
+  const handleDeleteAttachment = async (attId) => {
+    try {
+      const res = await api.delete(`/cards/${cardId}/attachments/${attId}`);
+      if (res.data.success) {
+        setCard(res.data.card);
+        toast.success('Attachment removed');
+        if (onCardUpdated) onCardUpdated(res.data.card);
+      }
+    } catch (err) {
+      toast.error('Failed to remove attachment');
+    }
+  };
+
+  const handleToggleDependency = (depId) => {
+    const next = dependencies.includes(depId)
+      ? dependencies.filter((id) => id !== depId)
+      : [...dependencies, depId];
+    setDependencies(next);
+    handleSaveField({ dependencies: next });
+  };
+
+  const handleAISuggest = async () => {
+    if (!title.trim()) return;
+    try {
+      setAiLoading(true);
+      const res = await api.post('/ai/generate-description', {
+        title,
+        context: description
+      });
+      if (res.data.success && res.data.suggestion) {
+        setDescription(res.data.suggestion);
+        handleSaveField({ description: res.data.suggestion });
+        toast.success('AI description generated');
+      } else {
+        toast(res.data.message || 'AI assistant not configured');
+      }
+    } catch (err) {
+      toast.error('AI assistant unavailable');
+    } finally {
+      setAiLoading(false);
     }
   };
 
@@ -310,9 +418,20 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
           <div className="md:col-span-2 space-y-5">
             {/* Description */}
             <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
-                Description
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Description
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAISuggest}
+                  disabled={aiLoading}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  {aiLoading ? 'Generating...' : 'AI Suggest'}
+                </button>
+              </div>
               <textarea
                 rows={4}
                 value={description}
@@ -399,6 +518,139 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
                   Add
                 </Button>
               </form>
+            </div>
+
+            {/* Time Tracking */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Time Tracking
+                  </label>
+                </div>
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {card.timeTracking?.loggedHours || 0}h logged
+                  {estimatedHours > 0 ? ` / ${estimatedHours}h est.` : ''}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-slate-500">Est. hrs:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={estimatedHours}
+                    onChange={(e) => setEstimatedHours(e.target.value)}
+                    onBlur={() => handleSaveField({ estimatedHours: Number(estimatedHours) || 0 })}
+                    className="w-16 px-2 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <form onSubmit={handleLogTime} className="flex-1 flex gap-1.5 min-w-[200px]">
+                  <input
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    value={logHours}
+                    onChange={(e) => setLogHours(e.target.value)}
+                    placeholder="Hours"
+                    className="w-20 px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="text"
+                    value={logNote}
+                    onChange={(e) => setLogNote(e.target.value)}
+                    placeholder="Work note..."
+                    className="flex-1 px-2.5 py-1 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                  <Button type="submit" size="sm" variant="secondary">
+                    Log
+                  </Button>
+                </form>
+              </div>
+
+              {card.timeTracking?.logs?.length > 0 && (
+                <div className="space-y-1 max-h-24 overflow-y-auto">
+                  {card.timeTracking.logs.slice(-4).reverse().map((log, idx) => (
+                    <div key={log._id || idx} className="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 dark:bg-slate-800/50 px-2.5 py-1 rounded-lg">
+                      <span className="truncate">
+                        <strong className="text-slate-700 dark:text-slate-300">{log.user?.name || 'Member'}</strong> logged <strong>{log.hours}h</strong>
+                        {log.note ? ` — ${log.note}` : ''}
+                      </span>
+                      <span className="shrink-0 ml-2">{new Date(log.date).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Attachments */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <Paperclip className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    Attachments ({card.attachments?.length || 0})
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAttForm(!showAttForm)}
+                  className="text-xs text-indigo-600 dark:text-indigo-400 font-medium hover:underline"
+                >
+                  + Add Link
+                </button>
+              </div>
+
+              {showAttForm && (
+                <form onSubmit={handleAddAttachment} className="mb-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={attName}
+                    onChange={(e) => setAttName(e.target.value)}
+                    placeholder="Title (e.g. Figma Mockup)"
+                    className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                  <input
+                    type="url"
+                    value={attUrl}
+                    onChange={(e) => setAttUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                  <Button type="submit" size="sm">Save</Button>
+                </form>
+              )}
+
+              {card.attachments?.length > 0 && (
+                <div className="space-y-1.5">
+                  {card.attachments.map((att) => (
+                    <div
+                      key={att._id}
+                      className="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800 text-xs"
+                    >
+                      <a
+                        href={att.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 hover:underline truncate"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate font-medium">{att.name}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAttachment(att._id)}
+                        className="text-slate-400 hover:text-rose-500 p-1"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Comments & Activity Tabs */}
@@ -541,6 +793,23 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
               </select>
             </div>
 
+            {/* Start Date Picker */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  handleSaveField({ startDate: e.target.value || null });
+                }}
+                className="w-full text-xs px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+
             {/* Due Date Picker */}
             <div>
               <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
@@ -666,6 +935,38 @@ export const TaskDetailModal = ({ isOpen, onClose, cardId, onCardUpdated, onCard
                 </div>
               )}
             </div>
+
+            {/* Dependencies */}
+            {boardCards.length > 1 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5" />
+                  Blocked By ({dependencies.length})
+                </label>
+                <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                  {boardCards
+                    .filter((c) => c._id !== cardId)
+                    .map((other) => {
+                      const isLinked = dependencies.includes(other._id);
+                      return (
+                        <button
+                          key={other._id}
+                          type="button"
+                          onClick={() => handleToggleDependency(other._id)}
+                          className={`w-full flex items-center justify-between p-1.5 rounded-lg text-left text-xs transition-colors ${
+                            isLinked
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium'
+                              : 'hover:bg-slate-200/50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          <span className="truncate">{other.title}</span>
+                          {isLinked && <CheckSquare className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </Modal>

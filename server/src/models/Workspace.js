@@ -39,6 +39,20 @@ const workspaceSchema = new mongoose.Schema(
       ref: 'User',
       required: true
     },
+    status: {
+      type: String,
+      enum: ['active', 'suspended', 'archived'],
+      default: 'active',
+      index: true
+    },
+    suspendedAt: {
+      type: Date,
+      default: null
+    },
+    suspendedReason: {
+      type: String,
+      default: ''
+    },
     members: [memberSchema]
   },
   {
@@ -48,5 +62,6 @@ const workspaceSchema = new mongoose.Schema(
 
 workspaceSchema.index({ 'members.user': 1 });
 workspaceSchema.index({ owner: 1 });
+workspaceSchema.index({ status: 1 });
 
 export const Workspace = mongoose.model('Workspace', workspaceSchema);

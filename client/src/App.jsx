@@ -20,6 +20,16 @@ import { MyTasksPage } from './pages/MyTasksPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { ActivityPage } from './pages/ActivityPage';
 import { NotificationsPage } from './pages/NotificationsPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { AutomationsPage } from './pages/AutomationsPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { AdminLayout } from './components/layout/AdminLayout';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminWorkspacesPage } from './pages/admin/AdminWorkspacesPage';
+import { AdminBoardsPage } from './pages/admin/AdminBoardsPage';
+import { AdminAuditLogsPage } from './pages/admin/AdminAuditLogsPage';
+import { AdminAnnouncementsPage } from './pages/admin/AdminAnnouncementsPage';
 
 const ProtectedRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -119,6 +129,27 @@ export const App = () => {
                   <Route path="/calendar" element={<CalendarPage />} />
                   <Route path="/activity" element={<ActivityPage />} />
                   <Route path="/notifications" element={<NotificationsPage />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/automations" element={<AutomationsPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                </Route>
+
+                {/* Super Admin Console Routes */}
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute>
+                      <AdminLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                  <Route path="dashboard" element={<AdminDashboardPage />} />
+                  <Route path="users" element={<AdminUsersPage />} />
+                  <Route path="workspaces" element={<AdminWorkspacesPage />} />
+                  <Route path="boards" element={<AdminBoardsPage />} />
+                  <Route path="audit-logs" element={<AdminAuditLogsPage />} />
+                  <Route path="announcements" element={<AdminAnnouncementsPage />} />
                 </Route>
 
                 {/* Fallback */}

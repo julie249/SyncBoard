@@ -199,6 +199,7 @@ JWT_REFRESH_SECRET=your_jwt_refresh_secret_key_here
 CLIENT_URL=http://localhost:5173
 COOKIE_SECURE=false
 NODE_ENV=development
+GEMINI_API_KEY= # Optional: enables AI Task Assistant
 ```
 
 ### 4. Seed Demo Data (Optional)
@@ -212,6 +213,7 @@ npm run seed
 #### Demo Accounts:
 | Role | Email | Password |
 |---|---|---|
+| **Super Admin (Platform)** | `superadmin@syncboard.dev` | `Password123!` |
 | **Workspace Admin** | `admin@syncboard.dev` | `Password123!` |
 | **Team Member** | `alex@syncboard.dev` | `Password123!` |
 | **Team Member** | `sara@syncboard.dev` | `Password123!` |
@@ -311,6 +313,7 @@ Explore the following sections after launching the application:
 - Monthly calendar mapping tasks by deadline
 - My Tasks with search, status filters, and view toggles
 - Real-time notifications and workspace activity history
+- **Enterprise v2.0:** User Profile Management, Super Admin Console (`/admin`), Timeline/Gantt View, Task Dependencies, Time Tracking, Attachments, Global Search (`Cmd+K`), Workflow Automations, Workspace Analytics & CSV Export, and optional AI Task Assistant (`GEMINI_API_KEY` / `OPENAI_API_KEY`)
 
 ---
 

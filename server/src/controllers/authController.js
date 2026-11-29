@@ -18,11 +18,23 @@ export const register = async (req, res, next) => {
       });
     }
 
+    // Auto-generate unique username if not provided
+    let finalUsername = req.body.username?.trim().toLowerCase();
+    if (!finalUsername) {
+      const base = (email.split('@')[0] || 'user').toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+      finalUsername = base.length >= 3 ? base : `user_${Date.now().toString().slice(-5)}`;
+    }
+    const usernameTaken = await User.findOne({ username: finalUsername });
+    if (usernameTaken) {
+      finalUsername = `${finalUsername}_${Date.now().toString().slice(-4)}`;
+    }
+
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
 
     const user = await User.create({
       name,
+      username: finalUsername,
       email,
       passwordHash
     });
@@ -42,7 +54,7 @@ export const register = async (req, res, next) => {
       description: `${user.name} created workspace ${defaultWorkspace.name}`
     });
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.sessionVersion || 1);
     setAuthCookie(res, token);
 
     return res.status(201).json({
@@ -52,8 +64,13 @@ export const register = async (req, res, next) => {
       user: {
         id: user._id,
         name: user.name,
+        username: user.username,
         email: user.email,
         avatar: user.avatar,
+        title: user.title || '',
+        bio: user.bio || '',
+        systemRole: user.systemRole || 'MEMBER',
+        status: user.status || 'active',
         theme: user.theme
       },
       defaultWorkspaceId: defaultWorkspace._id
@@ -75,6 +92,20 @@ export const login = async (req, res, next) => {
       });
     }
 
+    if (user.status === 'suspended') {
+      return res.status(403).json({
+        success: false,
+        message: `Account suspended. ${user.suspendedReason ? 'Reason: ' + user.suspendedReason : 'Please contact administrator.'}`
+      });
+    }
+
+    if (user.status === 'deleted') {
+      return res.status(401).json({
+        success: false,
+        message: 'This account has been deactivated.'
+      });
+    }
+
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
       return res.status(401).json({
@@ -83,7 +114,7 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const token = generateToken(user._id);
+    const token = generateToken(user._id, user.sessionVersion || 1);
     setAuthCookie(res, token);
 
     return res.status(200).json({
@@ -93,8 +124,13 @@ export const login = async (req, res, next) => {
       user: {
         id: user._id,
         name: user.name,
+        username: user.username,
         email: user.email,
         avatar: user.avatar,
+        title: user.title || '',
+        bio: user.bio || '',
+        systemRole: user.systemRole || 'MEMBER',
+        status: user.status || 'active',
         theme: user.theme
       }
     });

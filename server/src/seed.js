@@ -9,6 +9,9 @@ import { Card } from './models/Card.js';
 import { Comment } from './models/Comment.js';
 import { Activity } from './models/Activity.js';
 import { Notification } from './models/Notification.js';
+import { AuditLog } from './models/AuditLog.js';
+import { Announcement } from './models/Announcement.js';
+import { AutomationRule } from './models/AutomationRule.js';
 
 const seedDatabase = async () => {
   try {
@@ -29,34 +32,65 @@ const seedDatabase = async () => {
       Card.deleteMany({}),
       Comment.deleteMany({}),
       Activity.deleteMany({}),
-      Notification.deleteMany({})
+      Notification.deleteMany({}),
+      AuditLog.deleteMany({}),
+      Announcement.deleteMany({}),
+      AutomationRule.deleteMany({})
     ]);
 
     console.log('[Seed] Creating demo users...');
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash('Password123!', salt);
 
+    const superAdmin = await User.create({
+      name: 'Marcus Vance',
+      username: 'superadmin',
+      email: 'superadmin@syncboard.dev',
+      passwordHash,
+      title: 'Principal Platform Architect',
+      bio: 'SyncBoard Platform Super Administrator and Infrastructure Architect.',
+      systemRole: 'SUPER_ADMIN',
+      status: 'active',
+      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      theme: 'dark'
+    });
+
     const admin = await User.create({
       name: 'Sarah Connor',
+      username: 'sarah',
       email: 'admin@syncboard.dev',
       passwordHash,
+      title: 'VP of Product Engineering',
+      bio: 'Leading distributed engineering teams building SyncBoard.',
+      systemRole: 'MEMBER',
+      status: 'active',
       avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150',
       theme: 'light'
     });
 
     const alex = await User.create({
       name: 'Alex Rivera',
+      username: 'alex',
       email: 'alex@syncboard.dev',
       passwordHash,
+      title: 'Senior Full Stack Engineer',
+      bio: 'Real-time WebSockets, React and Node.js specialist.',
+      systemRole: 'MEMBER',
+      status: 'active',
       avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150',
       theme: 'light'
     });
 
     const sara = await User.create({
       name: 'Sara Chen',
+      username: 'sara',
       email: 'sara@syncboard.dev',
       passwordHash,
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+      title: 'Product Designer & Frontend Dev',
+      bio: 'Designing polished SaaS user journeys and design systems.',
+      systemRole: 'MEMBER',
+      status: 'active',
+      avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150',
       theme: 'light'
     });
 
@@ -333,13 +367,61 @@ const seedDatabase = async () => {
       }
     ]);
 
+    console.log('[Seed] Creating demo announcements & audit logs...');
+    await Announcement.create([
+      {
+        title: '🚀 SyncBoard v2.0 Enterprise SaaS Upgrade Live',
+        message: 'Welcome to the upgraded SyncBoard platform featuring Gantt timelines, workflow automations, and Super Admin oversight.',
+        targetAudience: 'ALL',
+        priority: 'HIGH',
+        createdBy: superAdmin._id,
+        active: true
+      },
+      {
+        title: 'Scheduled Database Maintenance Window',
+        message: 'A brief 5-minute index optimization maintenance will occur this Sunday at 02:00 UTC.',
+        targetAudience: 'WORKSPACE_ADMINS',
+        priority: 'MEDIUM',
+        createdBy: superAdmin._id,
+        active: true
+      }
+    ]);
+
+    await AuditLog.create([
+      {
+        actor: superAdmin._id,
+        action: 'SUPER_ADMIN_LOGIN',
+        targetType: 'System',
+        description: 'Super Administrator Marcus Vance logged into the platform console',
+        metadata: { ip: '127.0.0.1', browser: 'Chrome' }
+      },
+      {
+        actor: superAdmin._id,
+        action: 'PLATFORM_INITIALIZATION',
+        targetType: 'System',
+        description: 'System roles and initial workspace provisioned',
+        metadata: { workspaceId: workspace._id }
+      }
+    ]);
+
+    await AutomationRule.create({
+      workspace: workspace._id,
+      name: 'Auto-assign urgent tasks to Sarah',
+      trigger: 'PRIORITY_CHANGED',
+      conditions: [{ field: 'priority', operator: 'equals', value: 'Urgent' }],
+      actions: [{ type: 'SEND_NOTIFICATION', params: { title: 'Urgent Task Alert' } }],
+      enabled: true,
+      createdBy: admin._id
+    });
+
     console.log('---------------------------------------------------------');
     console.log('✅ Demo Seed Data successfully created in MongoDB!');
     console.log('Workspace: Product Engineering');
     console.log('Demo Accounts:');
-    console.log('  1. Admin:  admin@syncboard.dev / Password123!');
-    console.log('  2. Member: alex@syncboard.dev  / Password123!');
-    console.log('  3. Member: sara@syncboard.dev  / Password123!');
+    console.log('  👑 Super Admin: superadmin@syncboard.dev / Password123!');
+    console.log('  💼 Admin:       admin@syncboard.dev      / Password123!');
+    console.log('  👨‍💻 Member:      alex@syncboard.dev       / Password123!');
+    console.log('  🎨 Member:      sara@syncboard.dev       / Password123!');
     console.log('---------------------------------------------------------');
 
     process.exit(0);

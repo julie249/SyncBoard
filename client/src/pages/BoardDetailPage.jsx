@@ -21,7 +21,9 @@ import {
   Users,
   Settings,
   MoreHorizontal,
-  X
+  X,
+  LayoutGrid,
+  CalendarRange
 } from 'lucide-react';
 import api from '../api/axios';
 import { useSocket } from '../context/SocketContext';
@@ -30,6 +32,7 @@ import { ListColumn } from '../components/lists/ListColumn';
 import { TaskCard } from '../components/cards/TaskCard';
 import { TaskDetailModal } from '../components/cards/TaskDetailModal';
 import { FilterBar } from '../components/boards/FilterBar';
+import { TimelineView } from '../components/boards/TimelineView';
 import { Button } from '../components/common/Button';
 import { Avatar } from '../components/common/Avatar';
 import toast from 'react-hot-toast';
@@ -56,7 +59,8 @@ export const BoardDetailPage = () => {
   const [newListTitle, setNewListTitle] = useState('');
   const [isSubmittingList, setIsSubmittingList] = useState(false);
 
-  // Filters
+  // Filters & view mode
+  const [viewMode, setViewMode] = useState('kanban'); // 'kanban' | 'timeline'
   const [filterSearch, setFilterSearch] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
   const [filterAssignee, setFilterAssignee] = useState('');
@@ -409,8 +413,33 @@ export const BoardDetailPage = () => {
             </div>
           </div>
 
-          {/* Collaborator Avatars */}
-          <div className="flex items-center gap-2">
+          {/* View Switcher & Collaborator Avatars */}
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-black/25 backdrop-blur-sm border border-white/15">
+              <button
+                onClick={() => setViewMode('kanban')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'kanban'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                Kanban
+              </button>
+              <button
+                onClick={() => setViewMode('timeline')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
+                  viewMode === 'timeline'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-white/80 hover:text-white'
+                }`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                Timeline
+              </button>
+            </div>
+
             <div className="flex items-center -space-x-1.5 overflow-hidden">
               {currentWorkspace?.members?.map((m, idx) => (
                 <Avatar
@@ -446,8 +475,15 @@ export const BoardDetailPage = () => {
         </div>
       </div>
 
-      {/* Board Canvas (Horizontal scrolling container) */}
+      {/* Board Canvas */}
       <div className="flex-1 p-6 overflow-x-auto overflow-y-hidden bg-slate-50 dark:bg-slate-950">
+        {viewMode === 'timeline' ? (
+          <TimelineView
+            cards={filteredCards}
+            lists={lists}
+            onCardClick={(card) => setSelectedCardId(card._id)}
+          />
+        ) : (
         <DndContext
           sensors={sensors}
           collisionDetection={closestCorners}
@@ -533,6 +569,7 @@ export const BoardDetailPage = () => {
             {activeCard ? <TaskCard card={activeCard} /> : null}
           </DragOverlay>
         </DndContext>
+        )}
       </div>
 
       {/* Task Details Modal */}
@@ -541,6 +578,7 @@ export const BoardDetailPage = () => {
           isOpen={!!selectedCardId}
           onClose={() => setSelectedCardId(null)}
           cardId={selectedCardId}
+          boardCards={cards}
           onCardUpdated={(updated) =>
             setCards((prev) =>
               prev.map((c) => (c._id === updated._id ? updated : c))

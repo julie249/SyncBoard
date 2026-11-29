@@ -105,10 +105,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const updateUserState = (updater) => {
+    setUser((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (next) {
+        localStorage.setItem('syncboard_user', JSON.stringify(next));
+      } else {
+        localStorage.removeItem('syncboard_user');
+      }
+      return next;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
         user,
+        setUser: updateUserState,
         token,
         loading,
         isAuthenticated: !!token && !!user,

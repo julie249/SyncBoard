@@ -12,7 +12,11 @@ import {
   Moon,
   Sun,
   Layers,
-  ChevronRight
+  ChevronRight,
+  User as UserIcon,
+  ShieldAlert,
+  Zap,
+  BarChart3
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -31,8 +35,14 @@ export const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
     { label: 'Boards', path: '/boards', icon: Trello },
     { label: 'My Tasks', path: '/my-tasks', icon: CheckSquare },
     { label: 'Calendar', path: '/calendar', icon: Calendar },
+    { label: 'Analytics', path: '/analytics', icon: BarChart3 },
+    { label: 'Automations', path: '/automations', icon: Zap },
     { label: 'Activity', path: '/activity', icon: Activity },
-    { label: 'Notifications', path: '/notifications', icon: Bell }
+    { label: 'Notifications', path: '/notifications', icon: Bell },
+    { label: 'My Profile', path: '/profile', icon: UserIcon },
+    ...(user?.systemRole === 'SUPER_ADMIN'
+      ? [{ label: 'Super Admin', path: '/admin/dashboard', icon: ShieldAlert, badge: 'PRO' }]
+      : [])
   ];
 
   return (
@@ -133,7 +143,11 @@ export const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
 
           {/* User profile card */}
           <div className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              onClick={() => navigate('/profile')}
+              className="flex items-center gap-2.5 min-w-0 cursor-pointer hover:opacity-80 transition-opacity"
+              title="View & Edit Profile"
+            >
               <Avatar user={user} size="sm" />
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">

@@ -130,4 +130,95 @@ describe('SyncBoard Backend API Tests', () => {
     expect(res.body.charts.priority).toBeDefined();
     expect(res.body.charts.status).toBeDefined();
   });
+
+  it('GET /api/profile/me should return extended user profile and task stats', async () => {
+    const res = await request(app)
+      .get('/api/profile/me')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.user.email).toBe('admin@syncboard.dev');
+    expect(res.body.stats).toBeDefined();
+  });
+
+  it('PUT /api/profile/password with wrong current password should return 400', async () => {
+    const res = await request(app)
+      .put('/api/profile/password')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        currentPassword: 'WrongPassword123',
+        newPassword: 'NewPassword123!'
+      });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('GET /api/admin/metrics should return 403 for non-super-admin users', async () => {
+    const res = await request(app)
+      .get('/api/admin/metrics')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('GET /api/admin/metrics should return 200 for SUPER_ADMIN account', async () => {
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'superadmin@syncboard.dev',
+      password: 'Password123!'
+    });
+
+    expect(loginRes.status).toBe(200);
+    const superToken = loginRes.body.token;
+
+    const res = await request(app)
+      .get('/api/admin/metrics')
+      .set('Authorization', `Bearer ${superToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.metrics.totalUsers).toBeGreaterThan(0);
+  });
+
+  it('GET /api/search/global should return grouped search results', async () => {
+    const res = await request(app)
+      .get('/api/search/global?q=Sprint')
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.results).toBeDefined();
+  });
+
+  it('GET /api/automations/workspace/:workspaceId should return automation rules', async () => {
+    const res = await request(app)
+      .get(`/api/automations/workspace/${workspaceId}`)
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(Array.isArray(res.body.rules)).toBe(true);
+  });
+
+  it('GET /api/analytics/workspace/:workspaceId/overview should return analytics overview', async () => {
+    const res = await request(app)
+      .get(`/api/analytics/workspace/${workspaceId}/overview`)
+      .set('Authorization', `Bearer ${authToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.overview).toBeDefined();
+  });
+
+  it('POST /api/ai/generate-description should respond gracefully', async () => {
+    const res = await request(app)
+      .post('/api/ai/generate-description')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Implement OAuth login' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+  });
 });

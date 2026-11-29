@@ -2,12 +2,14 @@ import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopNav } from './TopNav';
+import { CommandPalette } from '../common/CommandPalette';
 
 export const AppLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex">
+      <CommandPalette />
       {/* Sidebar */}
       <Sidebar
         isMobileOpen={isMobileOpen}
